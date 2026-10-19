@@ -313,6 +313,23 @@ def test_nginx_hls_cookie_uzatadi():
     assert "proxy_set_header X-Nigoh-Hls-Cookie 1;" in conf
 
 
+def test_tls_front_proksi_ortida():
+    """TLS front proksida tugaydi: 80-port, lekin tashqi sxema https va real IP."""
+    conf = nginx_conf.build(domain="nigoh.das-uty.uz", api_port=23005, hls_port=8888,
+                            webrtc_port=8889, secret="sir", ssl=False, cert_dir="",
+                            tls_proxy=True, real_ip_from=["192.168.75.204"])
+    assert "listen 443" not in conf and "listen 80;" in conf
+    assert "http://$host/media" not in conf                    # mixed content yo'q
+    assert "https://$host/media/whep/$1" not in conf          # domen bilan
+    assert "https://nigoh.das-uty.uz/media/whep/$1" in conf
+    assert "X-Forwarded-Proto $scheme" not in conf
+    assert "set_real_ip_from 192.168.75.204;" in conf
+    assert "real_ip_header X-Forwarded-For;" in conf
+    oddiy = nginx_conf.build(domain="x", api_port=1, hls_port=2, webrtc_port=3,
+                             secret="s", ssl=False, cert_dir="")
+    assert "set_real_ip_from" not in oddiy and "http://x/media/hls/$1" in oddiy
+
+
 def test_nisbiy_media_base_da_origin_yulduzcha_emas(monkeypatch):
     monkeypatch.setenv("MEDIA_BASE", "/media")
     monkeypatch.setenv("WEBRTC_HOSTS", "192.168.1.5")

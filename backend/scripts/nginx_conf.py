@@ -35,7 +35,13 @@ Ishlatish (serverda, loyiha ildizidan):
 
 Domen `.env` dagi MEDIA_BASE dan olinadi; boshqasi kerak bo'lsa
 `--domain`. Sertifikat hali yo'q bo'lsa (certbot ishlamagan) `--no-ssl`
-bilan faqat 80-portli variant chiqadi. Portlar (PORT, HLS_PORT,
+bilan faqat 80-portli variant chiqadi. TLS oldingi front proksida tugasa
+(server faqat 80 da HTTP oladi, brauzer esa https'da) — `--tls-proxy`:
+80-portli blok, lekin redirect'lar va X-Forwarded-Proto `https`, aks holda
+brauzer WHEP/HLS redirect'ini mixed-content deb bloklaydi. Front proksi
+manzili `--real-ip-from` bilan beriladi — usiz backend hamma tomoshabinni
+proksining bitta IP'si deb ko'radi (bir odamning xato paroli hammani
+bloklaydi, HLS sessiyasi IP bo'yicha ajralmaydi). Portlar (PORT, HLS_PORT,
 WEBRTC_PORT) va kalit servis bilan bir xil bo'lishi uchun `.env`
 (`--env`) core.security import qilinishidan OLDIN yuklanadi.
 
@@ -156,7 +162,7 @@ def media_locations(domain: str, api_port: int, hls_port: int,
         # Asl manzil va tomoshabin IP'si — chipta shu ikkisiga tekshiriladi.
         proxy_set_header X-Original-URI $request_uri;
         proxy_set_header X-Viewer-IP $remote_addr;
-        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Proto {scheme};
         # Shu konfiguratsiya Set-Cookie'ni uzatadi — backend sessiyani
         # mijoz belgisiga bog'lasin (users/api.py: hls_auth).
         proxy_set_header X-Nigoh-Hls-Cookie 1;
@@ -259,7 +265,8 @@ HEADER = """# Nigoh — nginx konfiguratsiyasi.
 
 def build(domain: str, api_port: int, hls_port: int, webrtc_port: int,
           secret: str, ssl: bool, cert_dir: str,
-          cert_file: str = "", key_file: str = "", hsts: bool | None = None) -> str:
+          cert_file: str = "", key_file: str = "", hsts: bool | None = None,
+          tls_proxy: bool = False, real_ip_from: tuple[str, ...] | list[str] = ()) -> str:
     """cert_file/key_file berilsa cert_dir o'rniga o'sha fayllar olinadi
     (o'z-o'zini imzolagan sertifikat, scripts/docker_https.py).
 
@@ -267,18 +274,27 @@ def build(domain: str, api_port: int, hls_port: int, webrtc_port: int,
     o'rnatilmagan bo'lsa HSTS brauzerning "baribir davom etish" yo'lini
     yopadi va sayt umuman ochilmay qoladi. `hsts=None` — cert_file
     berilmagan bo'lsa (certbot) yoqiladi.
+
+    `tls_proxy` — TLS front proksida tugaydi (faqat ssl=False bilan):
+    80-portli blok, tashqi sxema esa https. `real_ip_from` — front proksi
+    manzillari: $remote_addr ularning X-Forwarded-For'idan tiklanadi.
     """
     if hsts is None:
         hsts = not cert_file
-    api80 = api_locations(api_port, "$scheme")
+    real_ip = "".join(f"    set_real_ip_from {a};\n" for a in real_ip_from)
+    if real_ip:
+        real_ip = ("\n    # Front proksi ortidagi haqiqiy tomoshabin manzili.\n" + real_ip
+                   + "    real_ip_header X-Forwarded-For;\n    real_ip_recursive on;\n")
     if not ssl:
+        tashqi = "https" if tls_proxy else "http"
+        api80 = api_locations(api_port, "https" if tls_proxy else "$scheme")
         media80 = media_locations(domain, api_port, hls_port, webrtc_port,
-                                  secret, "http")
+                                  secret, tashqi)
         return HEADER + LOG_FORMAT + f"""
 server {{
     listen 80;
     server_name {domain};
-{api80}{media80}}}
+{real_ip}{api80}{media80}}}
 """
     media443 = media_locations(domain, api_port, hls_port, webrtc_port,
                                secret, "https")
@@ -304,7 +320,7 @@ server {{
 
     ssl_certificate     {cert_file or f"{cert_dir}/{domain}/fullchain.pem"};
     ssl_certificate_key {key_file or f"{cert_dir}/{domain}/privkey.pem"};
-{HSTS if hsts else ""}{api_locations(api_port, "https")}{media443}}}
+{real_ip}{HSTS if hsts else ""}{api_locations(api_port, "https")}{media443}}}
 """
 
 
@@ -316,6 +332,12 @@ def main() -> int:
                     help="Domen. Berilmasa .env dagi MEDIA_BASE dan olinadi.")
     ap.add_argument("--no-ssl", action="store_true",
                     help="Faqat 80-port (sertifikat hali yo'q bo'lsa).")
+    ap.add_argument("--tls-proxy", action="store_true",
+                    help="TLS oldingi front proksida tugaydi: faqat 80-port, lekin "
+                         "tashqi sxema https (--no-ssl ni o'z ichiga oladi).")
+    ap.add_argument("--real-ip-from", action="append", default=[],
+                    help="Front proksi IP/CIDR (bir necha marta) — haqiqiy mijoz IP'si "
+                         "uning X-Forwarded-For'idan olinadi.")
     ap.add_argument("--cert-dir", default="/etc/letsencrypt/live",
                     help="Sertifikatlar katalogi (standart: certbot).")
     ap.add_argument("--env", default=str(ROOT_DIR / ".env"),
@@ -342,7 +364,7 @@ def main() -> int:
     if not domain:
         ap.error("Domen topilmadi: .env da MEDIA_BASE yo'q — --domain bering.")
 
-    ssl = not args.no_ssl
+    ssl = not (args.no_ssl or args.tls_proxy)
     if ssl and media_base and urlsplit(media_base).scheme != "https":
         print("# DIQQAT: .env dagi MEDIA_BASE https:// emas, konfiguratsiya "
               "esa HTTPS uchun yaratildi.\n"
@@ -357,6 +379,8 @@ def main() -> int:
         secret=security.hls_cdn_secret(),
         ssl=ssl,
         cert_dir=args.cert_dir.rstrip("/"),
+        tls_proxy=args.tls_proxy,
+        real_ip_from=args.real_ip_from,
     ))
     return 0
 
