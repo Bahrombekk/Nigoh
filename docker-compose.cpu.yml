@@ -1,0 +1,19 @@
+# Nigoh — GPU'siz Linux server uchun qo'shimcha fayl.
+#
+# docker-compose.yml NVIDIA runtime'ni so'raydi; GPU (yoki
+# nvidia-container-toolkit) yo'q serverda konteyner umuman ko'tarilmaydi.
+# Asosiy faylni serverda qo'lda tahrirlash o'rniga shu fayl ulanadi —
+# aks holda ish katalogi "o'zgargan" bo'lib, deploy/update.sh har safar
+# pull qilmay to'xtaydi (2026-12-09, yangi serverda aynan shu bo'ldi).
+#
+# Ulash — serverdagi .env ga bitta qator:
+#
+#     COMPOSE_FILE=docker-compose.yml:docker-compose.cpu.yml
+#
+# Shundan keyin oddiy `docker compose up -d --build` (va update.sh) ikkala
+# faylni o'zi o'qiydi. H.265 o'girish CPU'da (libx264) ketadi —
+# media/sync.py:has_nvenc buni o'zi aniqlaydi.
+services:
+  nigoh:
+    runtime: !reset null
+    environment: !reset {}

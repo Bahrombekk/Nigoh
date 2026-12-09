@@ -52,8 +52,9 @@ services:
     # tekin va dekod-kodlash zanjiri xotiraga nusxa olmaydi.
     #
     # Talab: hostda NVIDIA drayveri va nvidia-container-toolkit
-    # (`nvidia-ctk --version` javob bersin). Yo'q bo'lsa shu ikki
-    # kalitni izohga oling — servis GPU'siz ham ko'tariladi.
+    # (`nvidia-ctk --version` javob bersin). GPU yo'q serverda bu faylni
+    # TAHRIRLAMANG — .env ga COMPOSE_FILE=docker-compose.yml:docker-compose.cpu.yml
+    # yozing (sababi docker-compose.cpu.yml da).
     runtime: nvidia
     environment:
       NVIDIA_VISIBLE_DEVICES: all
