@@ -124,7 +124,12 @@ export const CameraDrawer = forwardRef<HTMLDivElement>(function CameraDrawer(_pr
   const [openInfo, setOpenInfo] = useState<{ id: number; ms: number; ts: string } | null>(null);
   const headRef = useRef<HTMLHeadingElement>(null);
   const videoRef0 = useRef<HTMLVideoElement | null>(null);
-  const player = usePlayer(cam, { enabled: open && id != null });
+  // Asosiy oqim H.265 kamerada xom emas, o'girilgan H.264 bilan (Fokus katta katagidek):
+  // xom H.265 WebRTC'da o'tmaydi, HLS'da esa ba'zi kameralarda MediaMTX muxeri
+  // o'ladi ("invalid DeltaPocS0", Ozodlik DSP) — har ochilishda 5-10 s zanjir
+  // yo'qotilib, oxirida baribir o'girishga tushardi. O'girilgan oqim GOP 1,2 s —
+  // birinchi kadr tez keladi va PLI qotishlari yo'q.
+  const player = usePlayer(cam, { enabled: open && id != null, hevc: false });
   const now = useNow(1000, open);
 
   const det = useQuery({

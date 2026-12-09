@@ -1,5 +1,5 @@
 /* player/usePlayer.ts — React'da video pleyer (player.js ustida).
-   const p = usePlayer(camera, { quality: "sub" | "" , enabled });
+   const p = usePlayer(camera, { quality: "sub" | "" , enabled, hevc });
    <div className="mp-video"><video ref={p.videoRef} muted playsInline/><span ref={p.msgRef}/></div>
    p.status: "idle" | "wait" | "playing" | "fail";  p.openMs — ochilish vaqti; p.retry().
    Kamera yoki sifat o'zgarsa oqim qayta ochiladi; komponent yopilsa to'xtaydi. */
@@ -18,7 +18,7 @@ interface PlayerLike {
   onState: ((kind: string, text: string) => void) | null;
 }
 
-export function usePlayer(cam: Camera | null | undefined, opts: { quality?: "" | "sub"; enabled?: boolean } = {}) {
+export function usePlayer(cam: Camera | null | undefined, opts: { quality?: "" | "sub"; enabled?: boolean; hevc?: boolean } = {}) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const msgRef = useRef<HTMLSpanElement>(null);
   const player = useRef<PlayerLike | null>(null);
@@ -27,6 +27,8 @@ export function usePlayer(cam: Camera | null | undefined, opts: { quality?: "" |
   const [openMs, setOpenMs] = useState<number | null>(null);
   const enabled = opts.enabled !== false;
   const quality = opts.quality || "";
+  // hevc=false — H.265 kamera xom emas, o'girilgan H.264 (GOP 1,2 s) bilan ochiladi.
+  const hevc = opts.hevc === false ? false : HEVC_OK;
 
   useEffect(() => {
     if (!videoRef.current || !msgRef.current) return;
@@ -47,8 +49,8 @@ export function usePlayer(cam: Camera | null | undefined, opts: { quality?: "" |
     if (!cam || !enabled) { p.stop(); setStatus("idle"); return; }
     setOpenMs(null);
     setStatus("wait");
-    p.open(cam, HEVC_OK, quality);
-  }, [cam?.id, enabled, quality]); // eslint-disable-line react-hooks/exhaustive-deps
+    p.open(cam, hevc, quality);
+  }, [cam?.id, enabled, quality, hevc]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return { videoRef, msgRef, status, message, openMs, retry: () => player.current?.retry(), stop: () => player.current?.stop() };
 }

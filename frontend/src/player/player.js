@@ -742,7 +742,12 @@ export class Player {
         kutishniTozala();
         // Sub oqimda har qanday jiddiy xato — asosiyga qaytish sababi
         // (sub yo'l NVR'da o'chirilgan bo'lishi mumkin).
-        if (onFail && (d.type === Hls.ErrorTypes.MEDIA_ERROR || this.mode === "sub")) {
+        // Xom H.265 (raw) da ham har qanday jiddiy xato — o'girilgan H.264 ga.
+        // MediaMTX ba'zi kameralarning H.265 ini HLS'ga o'ra olmaydi va muxer
+        // darhol o'ladi ("unable to extract DTS: invalid DeltaPocS0", Ozodlik
+        // DSP, 2026-12-09) — bu MEDIA emas, NETWORK xatosi bo'lib keladi va
+        // ilgari o'girishga o'tilmay "Oqim ochilmadi" chiqardi.
+        if (onFail && (d.type === Hls.ErrorTypes.MEDIA_ERROR || this.mode === "sub" || this.mode === "raw")) {
           hls.destroy(); onFail(); return;
         }
         // HLS ham ochilmadi — "faqat HLS" yozuvi o'chadi, keyingi safar WebRTC sinaladi.
