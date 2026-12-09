@@ -148,7 +148,7 @@ def test_sessiyali_rejim_jurnalga_tushadi(client, monkeypatch):
     yozuvlar = []
     monkeypatch.setattr(auth_modul, "log",
                         lambda *a, **k: yozuvlar.append((a, k)))
-    monkeypatch.setattr(auth_modul, "_bearer_warned", [0.0])
+    monkeypatch.setattr(auth_modul, "_bearer_warned", [float("-inf")])
     tok = security.stream_token("kam_e")
     _sora(client, f"/media/hls/kam_e/video1_stream.m3u8?session=abc&token={tok}",
           ip="203.0.113.20")

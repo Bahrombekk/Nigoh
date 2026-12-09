@@ -301,7 +301,10 @@ def hls_auth(request: Request):
 
 
 _BEARER_WARN_EVERY = 300.0
-_bearer_warned: list[float] = [0.0]
+# -inf, 0.0 emas: monotonic() — mashina yoqilganidan beri soniya. Yangi yoqilgan
+# mashinada (CI runner, qayta ishga tushgan server) u 300 dan kichik va
+# birinchi ogohlantirish ham "yaqinda yozilgan" deb yutilib ketardi.
+_bearer_warned: list[float] = [float("-inf")]
 
 
 def _bearer_yoq_ogohlantir(path: str) -> None:
@@ -342,7 +345,7 @@ def _log_denial(ip: str, action: str, path: str, token: str) -> None:
     key = (path, why)
     now = time.monotonic()
     with _log_lock:
-        if now - _denied.get(key, 0.0) < _DENY_EVERY:
+        if now - _denied.get(key, float("-inf")) < _DENY_EVERY:
             return
         _denied[key] = now
         if len(_denied) > 500:
