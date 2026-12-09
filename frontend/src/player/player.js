@@ -168,6 +168,15 @@ const HANDOFF_MS = 8000;
 // Uzatilgan past sifat ko'rinib turganda asosiy sifat necha marta qayta so'raladi.
 const MAIN_RETRY_MAX = 2;
 const MAIN_RETRY_MS = 3000;
+// Sub oqim ochilmasa avval O'ZI qayta so'raladi, asosiyga faqat oxirida o'tiladi.
+// Sabab (2026-12-04, yangi server o'lchovi): kamera kanali tor (~40 Mbit/s) bo'lganda
+// sub "timed out" bo'lardi va pleyer darhol asosiy oqimga (~5 barobar og'ir) o'tardi —
+// "Past" rejimdagi devorda trafikning 2/3 qismi asosiy oqimlar edi (27,8 / 42 Mbit/s).
+// Kanal yana to'lib, boshqa kataklar ham buzilardi va asosiyga o'tardi — o'zini
+// kuchaytiruvchi halqa. Sub yo'l NVR'da haqiqatan o'chirilgan bo'lsa ham kamera
+// baribir ochiladi, faqat ~25 s keyin.
+const SUB_RETRY_MAX = 3;
+const SUB_RETRY_MS = 4000;
 const MAX_PARKED = 4;                         // devor sahifalanganda ulanishlar ko'payib ketmasin
 const allPlayers = new Set();
 const parked = new Map();                     // camId -> { pc, stream, quality, timer }
@@ -385,13 +394,14 @@ export class Player {
     this.setMsg("");
   }
 
-  open(cam, useHevc, quality) {
+  open(cam, useHevc, quality, subRetry = false) {
     const video = this.video;
     this.stop();
     this.active = true;
     this.liveCam = cam.id;
     this.last = [cam, useHevc, quality];
     this.mainRetries = 0;
+    if (!subRetry) this.subRetries = 0;
     const my = ++this.token;
     const stale = () => this.token !== my;
     const t0 = performance.now();
@@ -439,7 +449,16 @@ export class Player {
         // Sub oqim ishlamasa — asosiyga; xom H.265 amalda o'qilmasa —
         // bir marta o'girilganiga qaytamiz.
         const onFail = urls.mode === "sub"
-          ? () => { if (!stale()) this.open(cam, useHevc); }
+          ? () => {
+              if (stale()) return;
+              this.subRetries = (this.subRetries || 0) + 1;
+              if (this.subRetries > SUB_RETRY_MAX) { this.open(cam, useHevc); return; }
+              this.setMsg("Qayta ulanmoqda…", "wait");
+              // Tasodifiy siljish: devordagi kataklar bir paytda qayta urinib,
+              // kanalni yana birdan to'ldirmasin.
+              const ms = SUB_RETRY_MS * this.subRetries * (0.75 + Math.random() / 2);
+              setTimeout(() => { if (!stale()) this.open(cam, useHevc, quality, true); }, ms);
+            }
           : urls.mode === "raw"
             ? () => { if (!stale()) this.open(cam, false); }
             : () => { if (!stale()) this.setMsg(FAIL_MSG, "fail"); };

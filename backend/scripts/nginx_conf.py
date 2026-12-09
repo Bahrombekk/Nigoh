@@ -313,9 +313,13 @@ server {{
 }}
 
 server {{
-    listen 443 ssl;
-    listen [::]:443 ssl;
-    http2 on;
+    # HTTP/2 SHART: HTTP/1.1 da brauzer bitta domenga 6 tadan ortiq ulanish
+    # ochmaydi. Devorda 36 katak (har biri /stream + WHEP + surat) va SSE
+    # shu 6 ta navbatda kutadi — 2026-12-04 da yangi serverda butun devor
+    # ~1 daqiqa "Qayta urinish"da turib, keyin birdan ochildi.
+    # `http2 on;` emas: Ubuntu 24.04 dagi nginx 1.24 uni bilmaydi (1.25.1+).
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
     server_name {domain};
 
     ssl_certificate     {cert_file or f"{cert_dir}/{domain}/fullchain.pem"};
