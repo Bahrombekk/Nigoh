@@ -36,6 +36,9 @@ def camera_for_mediamtx(row) -> dict | None:
         # TCP'da bermaydigan kamera (camera_status.rtsp_udp) — yo'l
         # konfiguratsiyasiga UDP bo'lib tushadi.
         "rtsp_udp": bool(row["rtsp_udp"]),
+        # Sub oqim transporti alohida bo'lishi mumkin (0008_sub_transport.py):
+        # None — asosiy bilan bir xil.
+        "sub_rtsp_udp": row.get("sub_rtsp_udp"),
     }
 
 

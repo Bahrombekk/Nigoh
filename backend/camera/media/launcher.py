@@ -65,6 +65,7 @@ from camera.media.sync import (
     ffmpeg_path,
     has_nvenc,
     relay_args,
+    sub_udp,
     transcode_args,
 )
 from camera.probe.rtsp_probe import build_rtsp_url
@@ -327,7 +328,9 @@ def main() -> int:
     # Transport faqat KAMERAGA ulanishga tegishli. O'girish zanjirining
     # manbasi lokal xom yo'l (127.0.0.1) — u yerda TCP har doim ishlaydi,
     # UDP esa ortiqcha paket yo'qotish demakdir.
-    udp = bool(row["rtsp_udp"]) and not ogirish
+    # Sub oqimning o'z tanlovi bo'lishi mumkin (sync.sub_udp).
+    udp = (sub_udp(row["rtsp_udp"], row.get("sub_rtsp_udp")) if sub
+           else bool(row["rtsp_udp"])) and not ogirish
     if ogirish:
         # Sub oqim kichik (odatda <= D1) — unga asosiy oqimning chegarasi
         # keraksiz. Sifatni `-cq` belgilaydi, bu faqat yuqori chegara

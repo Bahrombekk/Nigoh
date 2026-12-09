@@ -14,6 +14,8 @@ Mavjud migratsiyalar:
     0005_app_settings.py        sayt sozlamalari (app_settings); audit_log.user_id FK olib tashlandi
     0006_v3.py                  v3: users.prefs, viewer roli, cameras.deleted_at (yumshoq
                                 o'chirish), system_alerts, notification_reads
+    0007_region_boundaries.py   viloyat chegaralari OSM'dan
+    0008_sub_transport.py       camera_status.sub_rtsp_udp — sub oqim uchun alohida transport
 
 Tarkibi:
     load()                      `NNNN_[a-z0-9_]+` modullarini import qiladi, tekshiradi

@@ -915,7 +915,18 @@ def sub_variant(cam: dict) -> dict | None:
     if not cam.get("sub_path"):
         return None
     return {**cam, "slug": cam["slug"] + SUB_SUFFIX,
-            "rtsp_path": cam["sub_path"], "always_on": False}
+            "rtsp_path": cam["sub_path"], "always_on": False,
+            "rtsp_udp": sub_udp(cam.get("rtsp_udp"), cam.get("sub_rtsp_udp"))}
+
+
+def sub_udp(rtsp_udp, sub_rtsp_udp) -> bool:
+    """Sub oqim UDP'da tortiladimi.
+
+    `sub_rtsp_udp` None bo'lsa — asosiy oqim bilan bir xil; aks holda sub
+    uchun alohida tanlov (0008_sub_transport.py: 12/9 km sub TCP'da buziladi,
+    asosiy esa TCP'da toza).
+    """
+    return bool(rtsp_udp) if sub_rtsp_udp is None else bool(sub_rtsp_udp)
 
 
 def _launcher(slug_expr: str) -> str:

@@ -434,7 +434,7 @@ class CameraRepository:
         status = {f: _none_if_empty(data.get(f)) for f in _STATUS_FIELDS}
         db.execute(
             "UPDATE camera_status SET codec = %s, sub_codec = %s, resolution = %s, "
-            "fps = %s, transcode = %s, sub_bad = false, rtsp_udp = false WHERE camera_id = %s",
+            "fps = %s, transcode = %s, sub_bad = false, rtsp_udp = false, sub_rtsp_udp = NULL WHERE camera_id = %s",
             (status["codec"], status["sub_codec"], status["resolution"], status["fps"] or None,
              bool(status["transcode"]), camera_id))
         if old_device["device_id"] != device_id:
